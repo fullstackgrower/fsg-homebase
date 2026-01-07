@@ -1,0 +1,34 @@
+{
+  "name": "fsg-homebase",
+  "version": "0.9.0",
+  "description": "A self-hosted browser dashboard that replaces your new tab page with organized bookmarks, live weather, scrolling RSS headlines, and quick access to multiple search engines. Runs entirely local with optional cloud sync—no accounts or external services required.",
+  "scripts": {
+    "release": "release-it",
+    "release:dry": "release-it --dry-run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fullstackgrower/fsg-homebase.git"
+  },
+  "keywords": [
+    "dashboard",
+    "browser",
+    "new-tab",
+    "bookmarks",
+    "startpage",
+    "homepage",
+    "weather",
+    "rss",
+    "self-hosted"
+  ],
+  "author": "FullStackGrower",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/fullstackgrower/fsg-homebase/issues"
+  },
+  "homepage": "https://github.com/fullstackgrower/fsg-homebase#readme",
+  "devDependencies": {
+    "@release-it/conventional-changelog": "^10.0.4",
+    "release-it": "^19.2.4"
+  }
+}

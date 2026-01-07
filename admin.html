@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Admin</title>
+    <!-- Shared styles (CSS variables, reset, buttons, modals, forms) -->
+    <link rel="stylesheet" href="shared/common.css">
+    <style>
+        :root {
+            /* Configurable spacing (theme colors applied via JS) */
+            --bookmark-padding: 0.75rem;
+            --bookmark-margin: 0.5rem;
+            --category-padding: 1.5rem;
+            --grid-gap: 2rem;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            padding: 2rem;
+            color: var(--text-primary);
+            transition: background 0.3s ease;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Admin Navigation */
+        .admin-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+
+        .admin-nav h1 {
+            color: var(--text-header);
+            font-size: 1.5rem;
+            font-weight: 500;
+        }
+
+        .nav-actions {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .btn {
+            background: var(--card-bg);
+            color: var(--accent-color);
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-primary {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: var(--text-header);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .theme-toggle {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            padding: 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Admin Sections Grid */
+        .admin-sections {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .admin-section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section-description {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 1.25rem;
+        }
+
+        /* Theme Grid */
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 1rem;
+        }
+
+        .theme-card {
+            padding: 0.75rem;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s ease;
+            background: var(--hover-bg);
+        }
+
+        .theme-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .theme-card.active {
+            border-color: var(--accent-color);
+        }
+
+        .theme-swatch {
+            display: flex;
+            gap: 3px;
+            height: 36px;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .swatch-color {
+            flex: 1;
+        }
+
+        .theme-name {
+            font-size: 0.85rem;
+            font-weight: 500;
+            text-align: center;
+            color: var(--text-primary);
+        }
+
+        /* Layout Controls */
+        .layout-type-selector {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .layout-type-selector label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            background: var(--hover-bg);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+        }
+
+        .layout-type-selector label:hover {
+            background: var(--border-color);
+        }
+
+        .layout-type-selector input[type="radio"] {
+            accent-color: var(--accent-color);
+        }
+
+        .layout-controls {
+            margin-top: 1rem;
+        }
+
+        .slider-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .slider-value {
+            font-weight: 600;
+            color: var(--accent-color);
+            min-width: 50px;
+            text-align: right;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--border-color);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        /* Density Presets */
+        .density-presets {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .density-btn {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border: 2px solid var(--border-color);
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            transition: all 0.2s ease;
+        }
+
+        .density-btn:hover {
+            border-color: var(--accent-color);
+        }
+
+        .density-btn.active {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+            color: white;
+        }
+
+        /* Data Management */
+        .data-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .data-row {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .data-btn {
+            flex: 1;
+            padding: 0.5rem 0.75rem;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .data-btn:hover {
+            border-color: var(--accent-color);
+        }
+
+        .data-btn.danger {
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .data-btn.danger:hover {
+            background: #ef4444;
+            color: white;
+        }
+
+        /* Search Engines */
+        .search-engine-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .search-engine-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .search-engine-item:hover {
+            background: var(--hover-bg);
+        }
+
+        .search-engine-item input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-color);
+        }
+
+        .search-engine-name {
+            flex: 1;
+            font-size: 0.9rem;
+        }
+
+        .search-engine-item input[type="radio"] {
+            width: 14px;
+            height: 14px;
+            accent-color: var(--accent-color);
+        }
+
+        .default-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Split Row - Two columns with stacked cards on right */
+        .split-row {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .stacked-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .stacked-cards .admin-section {
+            flex: 1;
+        }
+
+        .admin-section.compact {
+            padding: 1rem;
+        }
+
+        .admin-section.compact .section-title {
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .admin-section.compact .section-description {
+            font-size: 0.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .admin-section.compact .form-group {
+            margin-bottom: 0.5rem;
+        }
+
+        .admin-section.compact .form-group label {
+            font-size: 0.85rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .admin-section.compact .form-group input {
+            padding: 0.4rem 0.6rem;
+            font-size: 0.85rem;
+        }
+
+        @media (max-width: 900px) {
+            .split-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Preview Section */
+        .preview-section {
+            grid-column: 1 / -1;
+        }
+
+        .preview-container {
+            background: var(--hover-bg);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .preview-category {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: var(--category-padding, 1rem);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            max-width: 350px;
+        }
+
+        .preview-category-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .preview-bookmark {
+            padding: var(--bookmark-padding, 0.75rem);
+            margin-bottom: var(--bookmark-margin, 0.5rem);
+            border-radius: 6px;
+            background: var(--hover-bg);
+            font-size: 0.9rem;
+            color: var(--text-primary);
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--modal-bg);
+            border-radius: 12px;
+            padding: 2rem;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--accent-color);
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            margin-top: 1.5rem;
+        }
+
+        .btn-cancel {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .btn-cancel:hover {
+            background: #d0d0d0;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        /* Category Column Settings */
+        .category-column-settings {
+            margin-top: 1rem;
+        }
+
+        .category-column-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            background: var(--hover-bg);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+        }
+
+        .category-column-name {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .column-buttons {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .column-btn {
+            padding: 0.4rem 0.75rem;
+            border: 1px solid var(--border-color);
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+
+        .column-btn:hover {
+            border-color: var(--accent-color);
+        }
+
+        .column-btn.active {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+            color: white;
+        }
+
+        .reorder-buttons {
+            display: flex;
+            gap: 0.25rem;
+            margin-right: 0.75rem;
+        }
+
+        .reorder-btn {
+            padding: 0.3rem 0.5rem;
+            border: 1px solid var(--border-color);
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            line-height: 1;
+        }
+
+        .reorder-btn:hover:not(:disabled) {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        .reorder-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .admin-sections {
+                grid-template-columns: 1fr;
+            }
+
+            .admin-nav {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
+            }
+
+            .theme-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Admin Navigation -->
+        <nav class="admin-nav">
+            <h1>Dashboard Settings</h1>
+            <div class="nav-actions">
+                <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark/Light Mode" id="themeToggle">🌙</button>
+                <button class="btn btn-primary" onclick="window.location.href='dashboard.html'">Back to Dashboard</button>
+            </div>
+        </nav>
+
+        <!-- Admin Sections -->
+        <div class="admin-sections">
+            <!-- Theme Templates -->
+            <section class="admin-section">
+                <h2 class="section-title">🎨 Color Schemes</h2>
+                <p class="section-description">Choose a color scheme for your dashboard. Each theme has light and dark variants.</p>
+                <div class="theme-grid" id="themeGrid"></div>
+            </section>
+
+            <!-- Layout Options -->
+            <section class="admin-section">
+                <h2 class="section-title">📐 Layout Options</h2>
+                <p class="section-description">Configure how categories are displayed on your dashboard.</p>
+
+                <div class="layout-type-selector">
+                    <label>
+                        <input type="radio" name="layoutType" value="auto-grid" checked onchange="setLayoutType(this.value)">
+                        Auto Grid
+                    </label>
+                    <label>
+                        <input type="radio" name="layoutType" value="fixed-columns" onchange="setLayoutType(this.value)">
+                        Fixed Columns
+                    </label>
+                </div>
+
+                <div class="layout-controls" id="columnControls">
+                    <div class="slider-group">
+                        <label>
+                            <span>Number of Columns</span>
+                            <span class="slider-value" id="columnCountDisplay">3</span>
+                        </label>
+                        <input type="range" id="columnCount" min="1" max="6" value="3" oninput="updateColumnCount(this.value)">
+                    </div>
+                    <div class="slider-group">
+                        <label>
+                            <span>Grid Gap</span>
+                            <span class="slider-value" id="gridGapDisplay">2rem</span>
+                        </label>
+                        <input type="range" id="gridGap" min="8" max="48" value="32" oninput="updateGridGap(this.value)">
+                    </div>
+                </div>
+
+                <h3 style="font-size: 1rem; margin-top: 1.5rem; margin-bottom: 0.75rem; color: var(--text-secondary);">Bookmark Columns per Category</h3>
+                <div class="category-column-settings" id="categoryColumnSettings"></div>
+            </section>
+
+            <!-- Spacing & Data Row -->
+            <div class="split-row">
+                <!-- Spacing Controls -->
+                <section class="admin-section">
+                    <h2 class="section-title">📏 Spacing & Density</h2>
+                    <p class="section-description">Adjust the spacing between elements for a compact or spacious view.</p>
+
+                    <div class="density-presets">
+                        <button class="density-btn" data-density="compact" onclick="applyDensity('compact')">Compact</button>
+                        <button class="density-btn active" data-density="comfortable" onclick="applyDensity('comfortable')">Comfortable</button>
+                        <button class="density-btn" data-density="spacious" onclick="applyDensity('spacious')">Spacious</button>
+                    </div>
+
+                    <div class="spacing-sliders">
+                        <div class="slider-group">
+                            <label>
+                                <span>Content Width <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal;">(Narrower ← → Wider)</span></span>
+                                <span class="slider-value" id="contentWidthDisplay">1400px</span>
+                            </label>
+                            <input type="range" id="contentWidth" min="900" max="2400" step="100" value="1400" oninput="updateContentWidth(this.value)">
+                        </div>
+                        <div class="slider-group">
+                            <label>
+                                <span>Bookmark Padding</span>
+                                <span class="slider-value" id="bookmarkPaddingDisplay">12px</span>
+                            </label>
+                            <input type="range" id="bookmarkPadding" min="4" max="20" value="12" oninput="updateSpacing('bookmarkPadding', this.value)">
+                        </div>
+                        <div class="slider-group">
+                            <label>
+                                <span>Bookmark Spacing</span>
+                                <span class="slider-value" id="bookmarkMarginDisplay">8px</span>
+                            </label>
+                            <input type="range" id="bookmarkMargin" min="0" max="16" value="8" oninput="updateSpacing('bookmarkMargin', this.value)">
+                        </div>
+                        <div class="slider-group">
+                            <label>
+                                <span>Category Padding</span>
+                                <span class="slider-value" id="categoryPaddingDisplay">24px</span>
+                            </label>
+                            <input type="range" id="categoryPadding" min="8" max="40" value="24" oninput="updateSpacing('categoryPadding', this.value)">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Stacked: Data Management + Weather -->
+                <div class="stacked-cards">
+                    <!-- Data Management -->
+                    <section class="admin-section compact">
+                        <h2 class="section-title">📁 Data Management</h2>
+                        <p class="section-description">Add, export, import, or reset your bookmarks.</p>
+                        <div class="data-actions" style="gap: 0.4rem;">
+                            <div class="data-row">
+                                <button class="data-btn" onclick="openAddBookmarkModal()">+ Bookmark</button>
+                                <button class="data-btn" onclick="openAddCategoryModal()">+ Category</button>
+                            </div>
+                            <div class="data-row">
+                                <button class="data-btn" onclick="exportBookmarks()">Export</button>
+                                <button class="data-btn" onclick="document.getElementById('importFile').click()">Import</button>
+                            </div>
+                            <div class="data-row">
+                                <button class="data-btn danger" onclick="resetToDefaults()">Reset to Defaults</button>
+                            </div>
+                        </div>
+                        <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importBookmarks(event)">
+                    </section>
+
+                    <!-- Weather Settings -->
+                    <section class="admin-section compact">
+                        <h2 class="section-title">☀ Weather Settings</h2>
+                        <p class="section-description">Set your location for the weather widget.</p>
+                        <div class="form-group">
+                            <label for="weatherCity">City</label>
+                            <input type="text" id="weatherCity" placeholder="e.g., Jackson Heights, NY" oninput="updateWeatherCity(this.value)">
+                        </div>
+                        <div class="form-group">
+                            <label for="weatherZipCode">Zip Code (fallback)</label>
+                            <input type="text" id="weatherZipCode" placeholder="e.g., 11372" maxlength="10" oninput="updateWeatherZipCode(this.value)">
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Search Engines -->
+            <section class="admin-section">
+                <h2 class="section-title">🔍 Search Engines</h2>
+                <p class="section-description">Configure which search engines appear in the navigation bar.</p>
+
+                <div class="search-engine-list">
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchDuckDuckGo" checked onchange="updateSearchEngines()">
+                        <span class="search-engine-name">DuckDuckGo</span>
+                        <input type="radio" name="defaultSearch" value="duckduckgo" checked onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchGoogle" checked onchange="updateSearchEngines()">
+                        <span class="search-engine-name">Google</span>
+                        <input type="radio" name="defaultSearch" value="google" onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchBing" onchange="updateSearchEngines()">
+                        <span class="search-engine-name">Bing</span>
+                        <input type="radio" name="defaultSearch" value="bing" onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchPerplexity" onchange="updateSearchEngines()">
+                        <span class="search-engine-name">Perplexity</span>
+                        <input type="radio" name="defaultSearch" value="perplexity" onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchChatGPT" onchange="updateSearchEngines()">
+                        <span class="search-engine-name">ChatGPT</span>
+                        <input type="radio" name="defaultSearch" value="chatgpt" onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchGemini" onchange="updateSearchEngines()">
+                        <span class="search-engine-name">Gemini</span>
+                        <input type="radio" name="defaultSearch" value="gemini" onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                    <label class="search-engine-item">
+                        <input type="checkbox" id="searchClaude" onchange="updateSearchEngines()">
+                        <span class="search-engine-name">Claude</span>
+                        <input type="radio" name="defaultSearch" value="claude" onchange="updateDefaultSearch(this.value)">
+                        <span class="default-label">Default</span>
+                    </label>
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.75rem;">Check to show in nav bar. Select radio for default (Enter key).<br>Note: Gemini copies query to clipboard - paste when page opens.</p>
+            </section>
+
+            <!-- RSS Feed Settings -->
+            <section class="admin-section">
+                <h2 class="section-title">📰 RSS Feed Ticker</h2>
+                <p class="section-description">Display a scrolling news ticker below the navigation bar with items from your favorite RSS feeds.</p>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                        <input type="checkbox" id="rssEnabled" onchange="updateRSSEnabled(this.checked)" style="width: 18px; height: 18px; accent-color: var(--accent-color);">
+                        <span>Enable RSS Feed Ticker</span>
+                    </label>
+                </div>
+
+                <div class="slider-group" style="margin-top: 1.25rem;">
+                    <label>
+                        <span>Scroll Speed <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal;">(Slower ← → Faster)</span></span>
+                        <span class="slider-value" id="rssScrollSpeedDisplay">Normal</span>
+                    </label>
+                    <input type="range" id="rssScrollSpeed" min="1" max="5" value="3" oninput="updateRSSScrollSpeed(this.value)">
+                </div>
+
+                <div class="slider-group" style="margin-top: 1rem;">
+                    <label>
+                        <span>Refresh Interval</span>
+                        <span class="slider-value" id="rssRefreshDisplay">15 min</span>
+                    </label>
+                    <input type="range" id="rssRefreshInterval" min="5" max="60" step="5" value="15" oninput="updateRSSRefreshInterval(this.value)">
+                </div>
+
+                <div class="slider-group" style="margin-top: 1rem;">
+                    <label>
+                        <span>Items Per Feed</span>
+                        <span class="slider-value" id="rssItemsPerFeedDisplay">5</span>
+                    </label>
+                    <input type="range" id="rssItemsPerFeed" min="3" max="15" value="5" oninput="updateRSSItemsPerFeed(this.value)">
+                </div>
+
+                <div class="form-group" style="margin-top: 1.25rem;">
+                    <label for="rssFeeds">RSS Feed URLs (one per line)</label>
+                    <textarea id="rssFeeds" rows="6" placeholder="https://example.com/feed.xml" oninput="updateRSSFeeds(this.value)" style="width: 100%; padding: 0.75rem; border: 2px solid var(--input-border); border-radius: 8px; font-size: 0.9rem; background: var(--card-bg); color: var(--text-primary); font-family: monospace; resize: vertical;"></textarea>
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">Enter RSS feed URLs, one per line. Items will be shuffled randomly.</p>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Add Bookmark Modal -->
+    <div id="bookmarkModal" class="modal">
+        <div class="modal-content">
+            <h2 class="modal-header" id="bookmarkModalTitle">Add Bookmark</h2>
+            <form id="bookmarkForm">
+                <div class="form-group">
+                    <label for="bookmarkName">Name</label>
+                    <input type="text" id="bookmarkName" required placeholder="e.g., AWS Console">
+                </div>
+                <div class="form-group">
+                    <label for="bookmarkUrl">URL</label>
+                    <input type="url" id="bookmarkUrl" required placeholder="https://...">
+                </div>
+                <div class="form-group">
+                    <label for="bookmarkCategory">Category</label>
+                    <select id="bookmarkCategory" required></select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-cancel" onclick="closeBookmarkModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Category Modal -->
+    <div id="categoryModal" class="modal">
+        <div class="modal-content">
+            <h2 class="modal-header">Add Category</h2>
+            <form id="categoryForm">
+                <div class="form-group">
+                    <label for="categoryName">Category Name</label>
+                    <input type="text" id="categoryName" required placeholder="e.g., Social Media">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-cancel" onclick="closeCategoryModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Shared JavaScript (themes, defaults, settings/data/theme management) -->
+    <script src="shared/common.js"></script>
+    <script>
+        /* ======================================================================
+           JAVASCRIPT - Admin-Specific Logic
+           (Shared code loaded from shared/common.js)
+           ====================================================================== */
+
+        /* ----------------------------------------------------------------------
+           THEME SELECTION
+           ---------------------------------------------------------------------- */
+        function selectTheme(themeName) {
+            const settings = getSettings();
+            settings.selectedTheme = themeName;
+            saveSettings(settings);
+            applyThemeColors();
+            renderThemeGrid();
+        }
+
+        function renderThemeGrid() {
+            const grid = document.getElementById('themeGrid');
+            const settings = getSettings();
+            const currentTheme = settings.selectedTheme || 'earth-tones';
+
+            grid.innerHTML = Object.entries(themeTemplates).map(([key, theme]) => `
+                <div class="theme-card ${key === currentTheme ? 'active' : ''}" onclick="selectTheme('${key}')">
+                    <div class="theme-swatch">
+                        <div class="swatch-color" style="background: ${theme.light['--bg-gradient-start']}"></div>
+                        <div class="swatch-color" style="background: ${theme.light['--accent-color']}"></div>
+                        <div class="swatch-color" style="background: ${theme.dark['--bg-gradient-start']}"></div>
+                        <div class="swatch-color" style="background: ${theme.dark['--accent-color']}"></div>
+                    </div>
+                    <div class="theme-name">${theme.name}</div>
+                </div>
+            `).join('');
+        }
+
+        // Layout functions
+        function setLayoutType(type) {
+            const settings = getSettings();
+            settings.layout.type = type;
+            saveSettings(settings);
+        }
+
+        function updateColumnCount(value) {
+            document.getElementById('columnCountDisplay').textContent = value;
+            const settings = getSettings();
+            settings.layout.columns = parseInt(value);
+            saveSettings(settings);
+            document.documentElement.style.setProperty('--column-count', value);
+        }
+
+        function updateGridGap(value) {
+            const rem = (value / 16).toFixed(2) + 'rem';
+            document.getElementById('gridGapDisplay').textContent = rem;
+            const settings = getSettings();
+            settings.layout.gap = rem;
+            saveSettings(settings);
+            document.documentElement.style.setProperty('--grid-gap', rem);
+        }
+
+        // Spacing functions
+        function applyDensity(preset) {
+            const values = densityPresets[preset];
+
+            // Update sliders
+            document.getElementById('bookmarkPadding').value = values.bookmarkPadding;
+            document.getElementById('bookmarkMargin').value = values.bookmarkMargin;
+            document.getElementById('categoryPadding').value = values.categoryPadding;
+
+            // Update displays
+            document.getElementById('bookmarkPaddingDisplay').textContent = values.bookmarkPadding + 'px';
+            document.getElementById('bookmarkMarginDisplay').textContent = values.bookmarkMargin + 'px';
+            document.getElementById('categoryPaddingDisplay').textContent = values.categoryPadding + 'px';
+
+            // Apply to CSS
+            const root = document.documentElement;
+            root.style.setProperty('--bookmark-padding', values.bookmarkPadding + 'px');
+            root.style.setProperty('--bookmark-margin', values.bookmarkMargin + 'px');
+            root.style.setProperty('--category-padding', values.categoryPadding + 'px');
+
+            // Update buttons
+            document.querySelectorAll('.density-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.density === preset);
+            });
+
+            // Save settings
+            const settings = getSettings();
+            settings.spacing = {
+                density: preset,
+                bookmarkPadding: values.bookmarkPadding + 'px',
+                bookmarkMargin: values.bookmarkMargin + 'px',
+                categoryPadding: values.categoryPadding + 'px'
+            };
+            saveSettings(settings);
+        }
+
+        function updateSpacing(type, value) {
+            const px = value + 'px';
+            document.getElementById(type + 'Display').textContent = px;
+            document.documentElement.style.setProperty('--' + type.replace(/([A-Z])/g, '-$1').toLowerCase(), px);
+
+            // Update settings
+            const settings = getSettings();
+            settings.spacing[type] = px;
+            settings.spacing.density = 'custom';
+            saveSettings(settings);
+
+            // Clear density button selection
+            document.querySelectorAll('.density-btn').forEach(btn => btn.classList.remove('active'));
+        }
+
+        function updateContentWidth(value) {
+            const px = value + 'px';
+            document.getElementById('contentWidthDisplay').textContent = px;
+            document.documentElement.style.setProperty('--content-width', px);
+
+            // Update settings
+            const settings = getSettings();
+            if (!settings.spacing) settings.spacing = {};
+            settings.spacing.contentWidth = px;
+            saveSettings(settings);
+        }
+
+        // Category column settings
+        function getCategoryOrder() {
+            const data = getData();
+            const settings = getSettings();
+            const dataKeys = Object.keys(data);
+
+            // Use saved order if available, otherwise use data keys order
+            if (settings.categoryOrder && Array.isArray(settings.categoryOrder)) {
+                // Filter to only include categories that still exist, and add any new ones
+                const existingOrder = settings.categoryOrder.filter(cat => dataKeys.includes(cat));
+                const newCategories = dataKeys.filter(cat => !existingOrder.includes(cat));
+                return [...existingOrder, ...newCategories];
+            }
+            return dataKeys;
+        }
+
+        function saveCategoryOrder(order) {
+            const settings = getSettings();
+            settings.categoryOrder = order;
+            saveSettings(settings);
+        }
+
+        function renderCategoryColumnSettings() {
+            const data = getData();
+            const settings = getSettings();
+            const container = document.getElementById('categoryColumnSettings');
+            const categoryOrder = getCategoryOrder();
+
+            container.innerHTML = categoryOrder.map((category, index) => {
+                const cols = settings.categories?.[category]?.bookmarkColumns || 1;
+                const isFirst = index === 0;
+                const isLast = index === categoryOrder.length - 1;
+                const escapedCategory = category.replace(/'/g, "\\'");
+
+                return `
+                    <div class="category-column-item">
+                        <div class="reorder-buttons">
+                            <button class="reorder-btn" onclick="moveCategoryUp('${escapedCategory}')" ${isFirst ? 'disabled' : ''} title="Move up">&#9650;</button>
+                            <button class="reorder-btn" onclick="moveCategoryDown('${escapedCategory}')" ${isLast ? 'disabled' : ''} title="Move down">&#9660;</button>
+                        </div>
+                        <span class="category-column-name">${category}</span>
+                        <div class="column-buttons">
+                            <button class="column-btn ${cols === 1 ? 'active' : ''}" onclick="setCategoryColumns('${escapedCategory}', 1)">1</button>
+                            <button class="column-btn ${cols === 2 ? 'active' : ''}" onclick="setCategoryColumns('${escapedCategory}', 2)">2</button>
+                            <button class="column-btn ${cols === 3 ? 'active' : ''}" onclick="setCategoryColumns('${escapedCategory}', 3)">3</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function moveCategoryUp(category) {
+            const order = getCategoryOrder();
+            const index = order.indexOf(category);
+            if (index > 0) {
+                [order[index - 1], order[index]] = [order[index], order[index - 1]];
+                saveCategoryOrder(order);
+                renderCategoryColumnSettings();
+            }
+        }
+
+        function moveCategoryDown(category) {
+            const order = getCategoryOrder();
+            const index = order.indexOf(category);
+            if (index < order.length - 1) {
+                [order[index], order[index + 1]] = [order[index + 1], order[index]];
+                saveCategoryOrder(order);
+                renderCategoryColumnSettings();
+            }
+        }
+
+        function setCategoryColumns(category, columns) {
+            const settings = getSettings();
+            if (!settings.categories) settings.categories = {};
+            if (!settings.categories[category]) settings.categories[category] = {};
+            settings.categories[category].bookmarkColumns = columns;
+            saveSettings(settings);
+            renderCategoryColumnSettings();
+        }
+
+        // Weather settings
+        function updateWeatherCity(value) {
+            const settings = getSettings();
+            if (!settings.weather) settings.weather = {};
+            settings.weather.city = value.trim();
+            saveSettings(settings);
+        }
+
+        function updateWeatherZipCode(value) {
+            const settings = getSettings();
+            if (!settings.weather) settings.weather = {};
+            settings.weather.zipCode = value.trim();
+            saveSettings(settings);
+        }
+
+        // RSS settings
+        function updateRSSEnabled(enabled) {
+            const settings = getSettings();
+            if (!settings.rss) settings.rss = { enabled: false, feeds: [] };
+            settings.rss.enabled = enabled;
+            saveSettings(settings);
+        }
+
+        function updateRSSFeeds(value) {
+            const settings = getSettings();
+            if (!settings.rss) settings.rss = { enabled: true, feeds: [] };
+            // Parse textarea value into array of URLs
+            settings.rss.feeds = value.split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0 && line.startsWith('http'));
+            saveSettings(settings);
+        }
+
+        function updateRSSScrollSpeed(value) {
+            const settings = getSettings();
+            if (!settings.rss) settings.rss = { enabled: true, feeds: [] };
+            settings.rss.scrollSpeed = parseInt(value);
+            saveSettings(settings);
+
+            // Update display label
+            const labels = ['Very Slow', 'Slow', 'Normal', 'Fast', 'Very Fast'];
+            document.getElementById('rssScrollSpeedDisplay').textContent = labels[value - 1];
+        }
+
+        function updateRSSRefreshInterval(value) {
+            const settings = getSettings();
+            if (!settings.rss) settings.rss = { enabled: true, feeds: [] };
+            settings.rss.refreshInterval = parseInt(value);
+            saveSettings(settings);
+            document.getElementById('rssRefreshDisplay').textContent = value + ' min';
+        }
+
+        function updateRSSItemsPerFeed(value) {
+            const settings = getSettings();
+            if (!settings.rss) settings.rss = { enabled: true, feeds: [] };
+            settings.rss.itemsPerFeed = parseInt(value);
+            saveSettings(settings);
+            document.getElementById('rssItemsPerFeedDisplay').textContent = value;
+        }
+
+        // Search engine functions
+        function updateSearchEngines() {
+            const settings = getSettings();
+            if (!settings.search) settings.search = { default: 'duckduckgo', enabled: {} };
+
+            settings.search.enabled = {
+                duckduckgo: document.getElementById('searchDuckDuckGo').checked,
+                google: document.getElementById('searchGoogle').checked,
+                bing: document.getElementById('searchBing').checked,
+                perplexity: document.getElementById('searchPerplexity').checked,
+                chatgpt: document.getElementById('searchChatGPT').checked,
+                gemini: document.getElementById('searchGemini').checked,
+                claude: document.getElementById('searchClaude').checked
+            };
+            saveSettings(settings);
+        }
+
+        function updateDefaultSearch(value) {
+            const settings = getSettings();
+            if (!settings.search) settings.search = { default: 'duckduckgo', enabled: {} };
+            settings.search.default = value;
+
+            // Also enable this search engine if not already
+            const checkbox = document.getElementById('search' + value.charAt(0).toUpperCase() + value.slice(1));
+            if (checkbox && !checkbox.checked) {
+                checkbox.checked = true;
+                updateSearchEngines();
+            } else {
+                saveSettings(settings);
+            }
+        }
+
+        // Data management functions
+        function exportBookmarks() {
+            // Read directly from localStorage to get the freshest data
+            // This ensures Quick Access and Search settings from dashboard are included
+            const storedSettings = localStorage.getItem('dashboardSettings');
+            const freshSettings = storedSettings ? JSON.parse(storedSettings) : defaultSettings;
+
+            const storedBookmarks = localStorage.getItem('dashboardData');
+            const freshBookmarks = storedBookmarks ? JSON.parse(storedBookmarks) : defaultData;
+
+            const exportData = {
+                bookmarks: freshBookmarks,
+                settings: freshSettings,
+                exportedAt: new Date().toISOString()
+            };
+            const json = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'homebase-backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importBookmarks(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+
+                    // Handle both old format (just bookmarks) and new format (bookmarks + settings)
+                    if (imported.bookmarks && typeof imported.bookmarks === 'object') {
+                        // New format with bookmarks and settings
+                        saveData(imported.bookmarks);
+                        if (imported.settings) {
+                            saveSettings(imported.settings);
+                        }
+                    } else {
+                        // Old format - just bookmarks data
+                        saveData(imported);
+                    }
+
+                    // Refresh UI
+                    renderCategoryColumnSettings();
+                    updateCategorySelect();
+                    applyThemeColors();
+                    renderThemeGrid();
+                    initializeSliders();
+                    alert('Import successful! Bookmarks and settings restored.');
+                } catch (error) {
+                    alert('Error importing: Invalid JSON file');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetToDefaults() {
+            if (confirm('Reset to default bookmarks? This will delete all your custom data.')) {
+                saveData(defaultData);
+                saveSettings(defaultSettings);
+                renderCategoryColumnSettings();
+                updateCategorySelect();
+                applyThemeColors();
+                renderThemeGrid();
+                initializeSliders();
+                alert('Reset to defaults complete!');
+            }
+        }
+
+        // Modal functions
+        function openAddBookmarkModal() {
+            document.getElementById('bookmarkModalTitle').textContent = 'Add Bookmark';
+            document.getElementById('bookmarkName').value = '';
+            document.getElementById('bookmarkUrl').value = '';
+            document.getElementById('bookmarkModal').classList.add('active');
+            updateCategorySelect();
+        }
+
+        function closeBookmarkModal() {
+            document.getElementById('bookmarkModal').classList.remove('active');
+        }
+
+        function openAddCategoryModal() {
+            document.getElementById('categoryName').value = '';
+            document.getElementById('categoryModal').classList.add('active');
+        }
+
+        function closeCategoryModal() {
+            document.getElementById('categoryModal').classList.remove('active');
+        }
+
+        function updateCategorySelect() {
+            const data = getData();
+            const select = document.getElementById('bookmarkCategory');
+            select.innerHTML = Object.keys(data).map(cat =>
+                `<option value="${cat}">${cat}</option>`
+            ).join('');
+        }
+
+        // Form handlers
+        document.getElementById('bookmarkForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const data = getData();
+            const name = document.getElementById('bookmarkName').value;
+            const url = document.getElementById('bookmarkUrl').value;
+            const category = document.getElementById('bookmarkCategory').value;
+
+            if (!data[category]) {
+                data[category] = [];
+            }
+            data[category].push({ name, url });
+
+            saveData(data);
+            closeBookmarkModal();
+            renderCategoryColumnSettings();
+            alert('Bookmark added successfully!');
+        });
+
+        document.getElementById('categoryForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const data = getData();
+            const name = document.getElementById('categoryName').value;
+
+            if (!data[name]) {
+                data[name] = [];
+                saveData(data);
+                closeCategoryModal();
+                renderCategoryColumnSettings();
+                updateCategorySelect();
+                alert('Category added successfully!');
+            } else {
+                alert('Category already exists!');
+            }
+        });
+
+        // Close modals on background click
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.remove('active');
+                }
+            });
+        });
+
+        // Initialize sliders from settings
+        function initializeSliders() {
+            const settings = getSettings();
+
+            // Layout
+            if (settings.layout) {
+                document.querySelector(`input[name="layoutType"][value="${settings.layout.type}"]`).checked = true;
+                document.getElementById('columnCount').value = settings.layout.columns;
+                document.getElementById('columnCountDisplay').textContent = settings.layout.columns;
+
+                const gapPx = parseFloat(settings.layout.gap) * 16;
+                document.getElementById('gridGap').value = gapPx;
+                document.getElementById('gridGapDisplay').textContent = settings.layout.gap;
+            }
+
+            // Spacing
+            if (settings.spacing) {
+                const bpPx = parseInt(settings.spacing.bookmarkPadding);
+                const bmPx = parseInt(settings.spacing.bookmarkMargin);
+                const cpPx = parseInt(settings.spacing.categoryPadding);
+                const cwPx = parseInt(settings.spacing.contentWidth) || 1400;
+
+                document.getElementById('bookmarkPadding').value = bpPx;
+                document.getElementById('bookmarkPaddingDisplay').textContent = bpPx + 'px';
+                document.getElementById('bookmarkMargin').value = bmPx;
+                document.getElementById('bookmarkMarginDisplay').textContent = bmPx + 'px';
+                document.getElementById('categoryPadding').value = cpPx;
+                document.getElementById('categoryPaddingDisplay').textContent = cpPx + 'px';
+                document.getElementById('contentWidth').value = cwPx;
+                document.getElementById('contentWidthDisplay').textContent = cwPx + 'px';
+
+                // Highlight active density preset
+                document.querySelectorAll('.density-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.density === settings.spacing.density);
+                });
+            }
+
+            // Weather settings
+            if (settings.weather) {
+                if (settings.weather.city) {
+                    document.getElementById('weatherCity').value = settings.weather.city;
+                }
+                if (settings.weather.zipCode) {
+                    document.getElementById('weatherZipCode').value = settings.weather.zipCode;
+                }
+            }
+
+            // RSS settings
+            const rssSettings = settings.rss || defaultSettings.rss;
+            document.getElementById('rssEnabled').checked = rssSettings.enabled;
+            // Use default feeds if none configured (empty array is truthy, so check length)
+            const feeds = (rssSettings.feeds && rssSettings.feeds.length > 0)
+                ? rssSettings.feeds
+                : defaultSettings.rss.feeds;
+            document.getElementById('rssFeeds').value = feeds.join('\n');
+
+            // RSS scroll speed (1-5, default 3 = Normal)
+            const scrollSpeed = rssSettings.scrollSpeed || 3;
+            document.getElementById('rssScrollSpeed').value = scrollSpeed;
+            const speedLabels = ['Very Slow', 'Slow', 'Normal', 'Fast', 'Very Fast'];
+            document.getElementById('rssScrollSpeedDisplay').textContent = speedLabels[scrollSpeed - 1];
+
+            // RSS refresh interval (default 15 min)
+            const refreshInterval = rssSettings.refreshInterval || 15;
+            document.getElementById('rssRefreshInterval').value = refreshInterval;
+            document.getElementById('rssRefreshDisplay').textContent = refreshInterval + ' min';
+
+            // RSS items per feed (default 5)
+            const itemsPerFeed = rssSettings.itemsPerFeed || 5;
+            document.getElementById('rssItemsPerFeed').value = itemsPerFeed;
+            document.getElementById('rssItemsPerFeedDisplay').textContent = itemsPerFeed;
+
+            // Search engine settings
+            const searchSettings = settings.search || { default: 'duckduckgo', enabled: { duckduckgo: true, google: true } };
+            const enabled = searchSettings.enabled || { duckduckgo: true, google: true };
+
+            document.getElementById('searchDuckDuckGo').checked = enabled.duckduckgo !== false;
+            document.getElementById('searchGoogle').checked = enabled.google !== false;
+            document.getElementById('searchBing').checked = enabled.bing || false;
+            document.getElementById('searchPerplexity').checked = enabled.perplexity || false;
+            document.getElementById('searchChatGPT').checked = enabled.chatgpt || false;
+            document.getElementById('searchGemini').checked = enabled.gemini || false;
+            document.getElementById('searchClaude').checked = enabled.claude || false;
+
+            const defaultSearch = searchSettings.default || 'duckduckgo';
+            const defaultRadio = document.querySelector(`input[name="defaultSearch"][value="${defaultSearch}"]`);
+            if (defaultRadio) defaultRadio.checked = true;
+        }
+
+        /* ----------------------------------------------------------------------
+           INITIALIZATION
+           ---------------------------------------------------------------------- */
+        async function init() {
+            // Check if running on server and load data
+            if (isRunningOnServer()) {
+                // Load both bookmarks and settings from server
+                const [serverData, serverSettings] = await Promise.all([
+                    loadDataFromServer(),
+                    loadSettingsFromServer()
+                ]);
+
+                if (serverData || serverSettings) {
+                    useServerAPI = true;
+                    console.log('Using server API for data sync');
+                }
+            }
+
+            // Set theme and apply settings
+            setTheme(getTheme());
+            applySpacingSettings();
+
+            // Render UI
+            renderThemeGrid();
+            renderCategoryColumnSettings();
+            updateCategorySelect();
+            initializeSliders();
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+</html>

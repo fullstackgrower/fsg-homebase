@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+HOMEBASE - Personal Browser Dashboard
+================================================================================
+A customizable start page/new tab replacement featuring:
+- Organized bookmark categories with drag-and-drop reordering
+- Multiple color themes with light/dark mode support
+- Weather widget with forecasts
+- RSS feed ticker for news
+- Multi-engine search bar (Google, DuckDuckGo, AI assistants)
+- Quick access favorites bar
+- Import/Export functionality for backup and sync
+================================================================================
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <!-- Shared styles (CSS variables, reset, buttons, modals, forms) -->
+    <link rel="stylesheet" href="shared/common.css">
+    <style>
+        /* ==========================================================================
+           CSS VARIABLES & THEMING
+           Define global CSS custom properties for colors, spacing, and layout.
+           These are overridden by JavaScript when themes are applied.
+           ========================================================================== */
+        :root {
+            /* Configurable spacing (theme colors applied via JS) */
+            --bookmark-padding: 0.75rem;
+            --bookmark-margin: 0.5rem;
+            --category-padding: 1.5rem;
+            --grid-gap: 2rem;
+            --column-count: 3;
+            --bookmark-columns: 2;
+            --content-width: 1400px;
+        }
+
+        /* ==========================================================================
+           BASE STYLES & RESET
+           ========================================================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            padding: 0;
+            color: var(--text-primary);
+            transition: background 0.3s ease;
+        }
+
+        .container {
+            max-width: var(--content-width, 1400px);
+            margin: 0 auto;
+            padding: 0 2rem 2rem 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            color: var(--text-header);
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            color: var(--text-header);
+            opacity: 0.9;
+            font-size: 1rem;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: var(--card-bg);
+            color: var(--accent-color);
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: var(--text-header);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* ==========================================================================
+           CATEGORY GRID LAYOUT
+           Responsive grid that holds all bookmark category cards
+           ========================================================================== */
+        .categories {
+            display: grid;
+            grid-template-columns: repeat(var(--column-count, 3), 1fr);
+            gap: var(--grid-gap, 2rem);
+        }
+
+        @media (max-width: 1200px) {
+            .categories {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .categories {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ==========================================================================
+           CATEGORY CARDS
+           Individual category containers that hold groups of bookmarks
+           ========================================================================== */
+        .category {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: var(--category-padding, 1.5rem);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            overflow: hidden;
+        }
+
+        .category:hover {
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+        }
+
+        .category-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .category-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--accent-color);
+        }
+
+        .category-actions {
+            display: none;
+            gap: 0.5rem;
+        }
+
+        /* Only show category actions in edit mode */
+        body.edit-mode .category-actions {
+            display: flex;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0.25rem;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            transition: color 0.2s;
+        }
+
+        .icon-btn:hover {
+            color: var(--accent-color);
+        }
+
+        /* ==========================================================================
+           BOOKMARKS
+           Individual bookmark items within category cards
+           Supports 1-3 column layouts via data-columns attribute
+           ========================================================================== */
+        .bookmarks {
+            list-style: none;
+            display: grid;
+            grid-template-columns: repeat(var(--bookmark-columns, 1), minmax(0, 1fr));
+            gap: var(--bookmark-margin, 0.5rem);
+        }
+
+        .bookmarks[data-columns="2"] {
+            --bookmark-columns: 2;
+        }
+
+        .bookmarks[data-columns="3"] {
+            --bookmark-columns: 3;
+        }
+
+        .bookmark {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--bookmark-padding, 0.75rem);
+            border-radius: 8px;
+            transition: background 0.2s, border-color 0.2s;
+            min-width: 0;
+        }
+
+        .bookmark:hover {
+            background: var(--hover-bg);
+        }
+
+        /* Multi-column bookmark styling */
+        .bookmarks[data-columns="2"] .bookmark,
+        .bookmarks[data-columns="3"] .bookmark {
+            background: var(--hover-bg);
+        }
+
+        .bookmarks[data-columns="2"] .bookmark:hover,
+        .bookmarks[data-columns="3"] .bookmark:hover {
+            background: var(--border-color);
+        }
+
+        .bookmark a {
+            text-decoration: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .bookmark a:hover {
+            color: var(--accent-color);
+        }
+
+        .bookmark-icon {
+            width: 16px;
+            height: 16px;
+            margin-right: 0.75rem;
+        }
+
+        .bookmark-actions {
+            display: none;
+            gap: 0.25rem;
+            flex-shrink: 0;
+        }
+
+        /* Only show bookmark actions in edit mode */
+        body.edit-mode .bookmark-actions {
+            display: flex;
+        }
+
+        /* --------------------------------------------------------------------------
+           Bookmark Separators - Visual dividers between bookmark groups
+           -------------------------------------------------------------------------- */
+        .bookmark-separator {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.25rem 0;
+            grid-column: 1 / -1; /* Span full width across all columns */
+        }
+
+        .bookmark-separator hr {
+            flex: 1;
+            border: none;
+            border-top: 1px solid var(--border-color);
+            margin: 0;
+        }
+
+        .bookmark-separator .bookmark-actions {
+            display: none;
+            margin-left: 0.5rem;
+        }
+
+        body.edit-mode .bookmark-separator .bookmark-actions {
+            display: flex;
+        }
+
+        body.edit-mode .bookmark-separator {
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 0.5rem;
+            cursor: move;
+        }
+
+        body.edit-mode .bookmark-separator:hover {
+            border-color: var(--accent-color);
+        }
+
+        .empty-category {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 2rem;
+            font-style: italic;
+        }
+
+        /* ==========================================================================
+           MODALS
+           Popup dialogs for adding/editing bookmarks and categories
+           ========================================================================== */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--modal-bg);
+            border-radius: 12px;
+            padding: 2rem;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--accent-color);
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            margin-top: 1.5rem;
+        }
+
+        .btn-cancel {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .btn-cancel:hover {
+            background: #d0d0d0;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
+
+        /* Add Options Modal */
+        .add-options {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .add-option-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1.5rem 2rem;
+            background: var(--hover-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .add-option-btn:hover {
+            border-color: var(--accent-color);
+            background: var(--border-color);
+        }
+
+        .add-option-icon {
+            font-size: 2rem;
+        }
+
+        .add-option-label {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .btn-delete {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-delete:hover {
+            background: #dc2626;
+        }
+
+        /* ==========================================================================
+           TOP NAVIGATION BAR
+           Sticky header containing weather, search, quick access, and controls
+           ========================================================================== */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 1.5rem;
+            background: rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 0;
+            margin-bottom: 0;
+            gap: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        /* ==========================================================================
+           RSS TICKER
+           Scrolling news feed below the navigation bar
+           Fetches and displays items from configured RSS feeds
+           ========================================================================== */
+        .rss-ticker {
+            background: rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            overflow: hidden;
+            white-space: nowrap;
+            padding: 0.5rem 0;
+            margin-bottom: 1.5rem;
+            position: sticky;
+            top: 52px;
+            z-index: 99;
+        }
+
+        .rss-ticker.hidden {
+            display: none;
+        }
+
+        .rss-ticker-content {
+            display: inline-block;
+            animation: ticker-scroll 240s linear infinite;
+            padding-left: 100%;
+        }
+
+        .rss-ticker:hover .rss-ticker-content {
+            animation-play-state: paused;
+        }
+
+        @keyframes ticker-scroll {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(-100%);
+            }
+        }
+
+        .rss-item {
+            display: inline-block;
+            padding: 0 2rem;
+            color: var(--text-header);
+            text-decoration: none;
+            font-size: 0.85rem;
+            opacity: 0.9;
+            transition: opacity 0.2s;
+        }
+
+        .rss-item:hover {
+            opacity: 1;
+            color: var(--accent-color);
+        }
+
+        .rss-item-source {
+            font-weight: 600;
+            opacity: 0.7;
+            margin-right: 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        .rss-ticker-loading {
+            display: inline-block;
+            padding: 0 1rem;
+            color: var(--text-header);
+            opacity: 0.7;
+            font-size: 0.85rem;
+        }
+
+        .top-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .top-bar-center {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex: 1;
+            min-width: 0;
+            margin: 0 1rem;
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 100px;
+            padding: 0.75rem 1rem;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            font-size: 1rem;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="dark"] .search-input {
+            background: rgba(42, 42, 42, 0.9);
+            color: #e0e0e0;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(160, 82, 45, 0.2);
+        }
+
+        .search-input::placeholder {
+            color: #999;
+        }
+
+        /* --------------------------------------------------------------------------
+           Search Engine Buttons - Styled buttons for each search provider
+           -------------------------------------------------------------------------- */
+        .search-buttons {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-search {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: none;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .btn-search:hover {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .btn-search.google {
+            background: #4285f4;
+            color: white;
+        }
+
+        .btn-search.google:hover {
+            background: #3367d6;
+        }
+
+        .btn-search.ddg {
+            background: #de5833;
+            color: white;
+        }
+
+        .btn-search.ddg:hover {
+            background: #c44d2b;
+        }
+
+        .btn-search.bing {
+            background: #00809d;
+            color: white;
+        }
+
+        .btn-search.bing:hover {
+            background: #006680;
+        }
+
+        .btn-search.perplexity {
+            background: #1a1a2e;
+            color: white;
+        }
+
+        .btn-search.perplexity:hover {
+            background: #0f0f1a;
+        }
+
+        .btn-search.chatgpt {
+            background: #10a37f;
+            color: white;
+        }
+
+        .btn-search.chatgpt:hover {
+            background: #0d8a6a;
+        }
+
+        .btn-search.gemini {
+            background: #8e44ef;
+            color: white;
+        }
+
+        .btn-search.gemini:hover {
+            background: #7733cc;
+        }
+
+        .btn-search.claude {
+            background: #d97706;
+            color: white;
+        }
+
+        .btn-search.claude:hover {
+            background: #b45309;
+        }
+
+        .top-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        /* ==========================================================================
+           WEATHER WIDGET
+           Displays current conditions and forecast using Open-Meteo API
+           Location configured in admin settings
+           ========================================================================== */
+        .weather-widget {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text-header);
+            font-size: 0.85rem;
+        }
+
+        .weather-current {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .weather-icon {
+            font-size: 1.5rem;
+        }
+
+        .weather-temp {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .weather-details {
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+        }
+
+        .weather-condition {
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+
+        .weather-location {
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            gap: 0.4rem;
+        }
+
+        .today-high {
+            color: #e65c00;
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .today-low {
+            color: #0077b6;
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+        }
+
+        [data-theme="dark"] .today-high {
+            color: #ffb347;
+        }
+
+        [data-theme="dark"] .today-low {
+            color: #87ceeb;
+        }
+
+        .weather-forecast {
+            display: flex;
+            gap: 0.5rem;
+            margin-left: 0.75rem;
+            padding-left: 0.75rem;
+            border-left: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .forecast-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 0.7rem;
+            min-width: 40px;
+        }
+
+        .forecast-time {
+            opacity: 0.7;
+        }
+
+        .forecast-icon {
+            font-size: 1rem;
+        }
+
+        .forecast-temp {
+            font-weight: 600;
+            font-size: 0.8rem;
+            color: #333;
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.15);
+        }
+
+        [data-theme="dark"] .forecast-temp {
+            color: #f0f0f0;
+        }
+
+        .weather-tomorrow {
+            margin-left: 0.5rem;
+            padding-left: 0.75rem;
+            border-left: 1px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            flex-direction: column;
+            font-size: 0.7rem;
+        }
+
+        .tomorrow-label {
+            opacity: 0.7;
+        }
+
+        .tomorrow-temps {
+            display: flex;
+            gap: 0.5rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+
+        .tomorrow-high {
+            color: #e65c00;
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .tomorrow-low {
+            color: #0077b6;
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+        }
+
+        [data-theme="dark"] .tomorrow-high {
+            color: #ffb347;
+        }
+
+        [data-theme="dark"] .tomorrow-low {
+            color: #87ceeb;
+        }
+
+        .weather-loading,
+        .weather-error {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        .btn-icon-only {
+            background: rgba(255, 255, 255, 0.2);
+            color: var(--text-header);
+            border: none;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            line-height: 1;
+        }
+
+        .btn-icon-only:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-icon-only.active {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        /* ==========================================================================
+           QUICK ACCESS / FAVORITES BAR
+           5 customizable shortcut slots in the navigation bar
+           Click to visit, edit mode allows adding/removing
+           ========================================================================== */
+        .quick-access {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0 0.75rem;
+            padding: 0 1rem;
+            border-left: 1px solid rgba(255, 255, 255, 0.3);
+            border-right: 1px solid rgba(255, 255, 255, 0.3);
+            flex-shrink: 0;
+            min-width: 200px; /* Ensure space for 5 slots */
+        }
+
+        .quick-access-slot {
+            width: 32px;
+            height: 32px;
+            min-width: 32px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .quick-access-slot:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .quick-access-slot img {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .quick-access-slot.empty {
+            border: 2px dashed rgba(255, 255, 255, 0.4);
+            background: transparent;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1.2rem;
+            font-weight: 300;
+            display: none; /* Hidden by default, shown in edit mode */
+        }
+
+        .quick-access-slot.empty:hover {
+            border-color: rgba(255, 255, 255, 0.7);
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        body.edit-mode .quick-access-slot.empty {
+            display: flex;
+        }
+
+        body.edit-mode .quick-access-slot {
+            cursor: pointer;
+        }
+
+        body.edit-mode .quick-access-slot::after {
+            content: '×';
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 16px;
+            height: 16px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            font-size: 12px;
+            line-height: 16px;
+            text-align: center;
+            display: none;
+        }
+
+        body.edit-mode .quick-access-slot:not(.empty):hover::after {
+            display: block;
+        }
+
+        /* ==========================================================================
+           EDIT MODE
+           Visual changes when edit mode is active - shows action buttons,
+           enables drag-and-drop, displays "EDIT MODE" banner
+           ========================================================================== */
+        body.edit-mode::before {
+            content: 'EDIT MODE';
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--accent-color);
+            color: white;
+            padding: 0.5rem 2rem;
+            border-radius: 0 0 8px 8px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            z-index: 9999;
+            letter-spacing: 1px;
+        }
+
+        body.edit-mode .bookmark {
+            border: 2px dashed var(--border-color);
+            cursor: move;
+            position: relative;
+        }
+
+        body.edit-mode .bookmark:hover {
+            border-color: var(--accent-color);
+            background: var(--hover-bg);
+        }
+
+        body.edit-mode .bookmark.dragging {
+            opacity: 0.5;
+            border-color: var(--accent-color);
+        }
+
+        body.edit-mode .bookmark.drop-above,
+        body.edit-mode .bookmark-separator.drop-above {
+            border-top: 3px solid var(--accent-color);
+            margin-top: -1px;
+        }
+
+        body.edit-mode .bookmark.drop-below,
+        body.edit-mode .bookmark-separator.drop-below {
+            border-bottom: 3px solid var(--accent-color);
+            margin-bottom: -1px;
+        }
+
+        body.edit-mode .bookmark-actions {
+            opacity: 1;
+        }
+
+        body.edit-mode .category {
+            position: relative;
+        }
+
+        /* ==========================================================================
+           RESPONSIVE DESIGN
+           Breakpoints for tablet and mobile layouts
+           ========================================================================== */
+        @media (max-width: 800px) {
+            .weather-forecast {
+                display: none;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .weather-tomorrow {
+                display: none;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .top-bar {
+                flex-wrap: wrap;
+                padding: 0.75rem 1rem;
+            }
+
+            .top-bar-left {
+                order: 1;
+                flex: 1 1 50%;
+                min-width: auto;
+            }
+
+            .top-bar-right {
+                order: 2;
+                flex: 1 1 50%;
+            }
+
+            .top-bar-center {
+                order: 3;
+                flex: 1 1 100%;
+                max-width: 100%;
+                margin-top: 0.5rem;
+            }
+
+            .search-input {
+                min-width: 0;
+            }
+
+            .weather-widget {
+                font-size: 0.75rem;
+            }
+
+            .weather-icon {
+                font-size: 1.25rem;
+            }
+
+            .weather-temp {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <nav class="top-bar">
+        <div class="top-bar-left">
+            <div class="weather-widget" id="weatherWidget">
+                <span class="weather-loading">Loading weather...</span>
+            </div>
+        </div>
+        <div class="top-bar-center">
+            <input type="text"
+                   id="searchInput"
+                   class="search-input"
+                   placeholder="Search the web..."
+                   onkeydown="handleSearchKeydown(event)">
+            <div class="search-buttons" id="searchButtons"></div>
+        </div>
+        <div class="top-bar-right">
+            <div class="quick-access" id="quickAccess"></div>
+            <button class="btn-icon-only" onclick="openAddModal()" title="Add Bookmark or Category">+</button>
+            <button class="btn-icon-only" onclick="toggleEditMode()" title="Toggle Edit Mode" id="editModeBtn">✎</button>
+            <button class="btn-icon-only" onclick="toggleTheme()" title="Toggle Dark/Light Mode" id="themeToggle">&#9790;</button>
+            <button class="btn-icon-only" onclick="openAdmin()" title="Admin Settings">&#9881;</button>
+        </div>
+    </nav>
+
+    <!-- RSS Ticker -->
+    <div id="rssTicker" class="rss-ticker hidden">
+        <div class="rss-ticker-content" id="rssTickerContent">
+            <span class="rss-ticker-loading">Loading RSS feeds...</span>
+        </div>
+    </div>
+
+    <!-- Main Content Container - Bookmark Categories Grid -->
+    <div class="container">
+        <div id="categories" class="categories"></div>
+    </div>
+
+    <!-- Hidden file input for import functionality -->
+    <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importBookmarks(event)">
+
+    <!-- Add/Edit Bookmark Modal -->
+    <div id="bookmarkModal" class="modal">
+        <div class="modal-content">
+            <h2 class="modal-header" id="bookmarkModalTitle">Add Bookmark</h2>
+            <form id="bookmarkForm" onsubmit="event.preventDefault(); saveBookmark();">
+                <div class="form-group">
+                    <label for="bookmarkName">Name</label>
+                    <input type="text" id="bookmarkName" required placeholder="e.g., AWS Console">
+                </div>
+                <div class="form-group">
+                    <label for="bookmarkUrl">URL</label>
+                    <input type="url" id="bookmarkUrl" required placeholder="https://...">
+                </div>
+                <div class="form-group">
+                    <label for="bookmarkCategory">Category</label>
+                    <select id="bookmarkCategory" required></select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-delete" id="deleteBookmarkBtn" onclick="deleteFromModal()" style="display: none;">Delete</button>
+                    <button type="button" class="btn btn-cancel" onclick="closeBookmarkModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit Category Modal -->
+    <div id="categoryModal" class="modal">
+        <div class="modal-content">
+            <h2 class="modal-header" id="categoryModalTitle">Add Category</h2>
+            <form id="categoryForm" onsubmit="event.preventDefault(); saveCategory();">
+                <div class="form-group">
+                    <label for="categoryName">Category Name</label>
+                    <input type="text" id="categoryName" required placeholder="e.g., Social Media">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-cancel" onclick="closeCategoryModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="categorySubmitBtn">Add Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add New Modal (Choose Bookmark or Category) -->
+    <div id="addModal" class="modal" onclick="if(event.target === this) closeAddModal()">
+        <div class="modal-content" style="max-width: 350px;">
+            <h2 class="modal-header">Add New</h2>
+            <div class="add-options">
+                <button class="add-option-btn" onclick="closeAddModal(); openAddBookmarkModal();">
+                    <span class="add-option-icon">🔖</span>
+                    <span class="add-option-label">Bookmark</span>
+                </button>
+                <button class="add-option-btn" onclick="closeAddModal(); openAddCategoryModal();">
+                    <span class="add-option-icon">📁</span>
+                    <span class="add-option-label">Category</span>
+                </button>
+            </div>
+            <div class="modal-actions" style="justify-content: center;">
+                <button type="button" class="btn btn-cancel" onclick="closeAddModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add to Category Modal (Choose Bookmark or Separator) -->
+    <div id="addOptionsModal" class="modal" onclick="if(event.target === this) closeAddOptionsModal()">
+        <div class="modal-content" style="max-width: 350px;">
+            <h2 class="modal-header">Add to Category</h2>
+            <div class="add-options">
+                <button class="add-option-btn" onclick="closeAddOptionsModal(); showBookmarkModal();">
+                    <span class="add-option-icon">🔖</span>
+                    <span class="add-option-label">Bookmark</span>
+                </button>
+                <button class="add-option-btn" onclick="closeAddOptionsModal(); addSeparator();">
+                    <span class="add-option-icon">➖</span>
+                    <span class="add-option-label">Separator</span>
+                </button>
+            </div>
+            <div class="modal-actions" style="justify-content: center;">
+                <button type="button" class="btn btn-cancel" onclick="closeAddOptionsModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Category Modal -->
+    <div id="editCategoryModal" class="modal" onclick="if(event.target === this) closeEditCategoryModal()">
+        <div class="modal-content">
+            <h2 class="modal-header">Edit Category</h2>
+            <form id="editCategoryForm" onsubmit="event.preventDefault(); saveEditCategory();">
+                <input type="hidden" id="editCategoryOldName">
+                <div class="form-group">
+                    <label for="editCategoryNewName">Category Name</label>
+                    <input type="text" id="editCategoryNewName" required placeholder="Category name">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-cancel" onclick="closeEditCategoryModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Shared JavaScript (themes, defaults, settings/data/theme management) -->
+    <script src="shared/common.js"></script>
+    <script>
+        /* ======================================================================
+           JAVASCRIPT - Dashboard-Specific Logic
+           (Shared code loaded from shared/common.js)
+           ====================================================================== */
+
+        /* ----------------------------------------------------------------------
+           APPLICATION STATE
+           Global variables tracking current UI state
+           ---------------------------------------------------------------------- */
+        let currentEditBookmark = null;  // Bookmark being edited (or null)
+        let currentEditCategory = null;  // Category being edited (or null)
+        let editMode = false;            // Whether edit mode is active
+
+        /* ----------------------------------------------------------------------
+           SEARCH FUNCTIONS
+           ---------------------------------------------------------------------- */
+        function doSearch(engine) {
+            const query = document.getElementById('searchInput').value.trim();
+            if (query && searchEngines[engine]) {
+                const eng = searchEngines[engine];
+                if (eng.noQuery) {
+                    // Copy query to clipboard and open the URL
+                    navigator.clipboard.writeText(query).then(() => {
+                        window.open(eng.url, '_blank');
+                    });
+                } else {
+                    window.open(eng.url + encodeURIComponent(query), '_blank');
+                }
+            }
+        }
+
+        function handleSearchKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const settings = getSettings();
+                const defaultEngine = settings.search?.default || 'duckduckgo';
+                doSearch(defaultEngine);
+            }
+        }
+
+        function renderSearchButtons() {
+            const settings = getSettings();
+            const searchSettings = settings.search || { default: 'duckduckgo', enabled: { duckduckgo: true, google: true } };
+            const enabled = searchSettings.enabled || { duckduckgo: true, google: true };
+
+            const container = document.getElementById('searchButtons');
+            const order = ['duckduckgo', 'google', 'bing', 'perplexity', 'chatgpt', 'gemini', 'claude'];
+
+            container.innerHTML = order
+                .filter(key => enabled[key])
+                .map(key => {
+                    const engine = searchEngines[key];
+                    return `<button class="btn-search ${engine.class}" onclick="doSearch('${key}')">${engine.name}</button>`;
+                })
+                .join('');
+        }
+
+        function openAdmin() {
+            window.location.href = 'admin.html';
+        }
+
+        /* ----------------------------------------------------------------------
+           BOOKMARKS IMPORT/EXPORT
+           ---------------------------------------------------------------------- */
+        // Export bookmarks to JSON file
+        function exportBookmarks() {
+            const data = getData();
+            const json = JSON.stringify(data, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bookmarks.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Import bookmarks from JSON file
+        function importBookmarks(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    saveData(data);
+                    render();
+                    alert('Bookmarks imported successfully!');
+                } catch (error) {
+                    alert('Error importing bookmarks: Invalid JSON file');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function getFavicon(url) {
+            try {
+                const domain = new URL(url).hostname;
+                return `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+            } catch {
+                return '';
+            }
+        }
+
+        /* ----------------------------------------------------------------------
+           QUICK ACCESS / FAVORITES
+           5 customizable shortcut slots in the navigation bar
+           ---------------------------------------------------------------------- */
+        function getQuickAccessBookmarks() {
+            const settings = getSettings();
+            const quickAccess = settings.quickAccess || [];
+            // Ensure we always have exactly 5 slots
+            while (quickAccess.length < 5) {
+                quickAccess.push(null);
+            }
+            return quickAccess.slice(0, 5);
+        }
+
+        function saveQuickAccessBookmarks(bookmarks) {
+            const settings = getSettings();
+            settings.quickAccess = bookmarks;
+            saveSettings(settings);
+        }
+
+        function renderQuickAccess() {
+            const container = document.getElementById('quickAccess');
+            const quickAccess = getQuickAccessBookmarks();
+
+            container.innerHTML = quickAccess.map((bookmark, index) => {
+                if (bookmark) {
+                    const favicon = getFavicon(bookmark.url);
+                    const jsUrl = bookmark.url.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                    return `
+                        <div class="quick-access-slot"
+                             title="${escapeAttr(bookmark.name)}"
+                             onclick="handleQuickAccessClick(event, ${index}, '${jsUrl}')"
+                             data-index="${index}">
+                            <img src="${favicon}" alt="${escapeAttr(bookmark.name)}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔗</text></svg>'">
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="quick-access-slot empty"
+                             title="Click to add bookmark"
+                             onclick="openQuickAccessSelector(${index})"
+                             data-index="${index}">
+                            +
+                        </div>
+                    `;
+                }
+            }).join('');
+        }
+
+        function handleQuickAccessClick(event, index, url) {
+            if (editMode) {
+                event.preventDefault();
+                // Check if clicking the X button area (top-right corner)
+                const rect = event.target.closest('.quick-access-slot').getBoundingClientRect();
+                const clickX = event.clientX - rect.left;
+                const clickY = event.clientY - rect.top;
+
+                if (clickX > rect.width - 20 && clickY < 20) {
+                    // Remove bookmark from slot
+                    removeQuickAccessBookmark(index);
+                } else {
+                    // Open selector to change bookmark
+                    openQuickAccessSelector(index);
+                }
+            } else {
+                window.open(url, '_blank');
+            }
+        }
+
+        function removeQuickAccessBookmark(index) {
+            const quickAccess = getQuickAccessBookmarks();
+            quickAccess[index] = null;
+            saveQuickAccessBookmarks(quickAccess);
+            renderQuickAccess();
+        }
+
+        function openQuickAccessSelector(slotIndex) {
+            const data = getData();
+            const categoryOrder = getCategoryOrder();
+
+            // Build list of all bookmarks
+            let options = '<option value="">-- Select a bookmark --</option>';
+            categoryOrder.forEach(category => {
+                if (data[category] && data[category].length > 0) {
+                    options += `<optgroup label="${escapeAttr(category)}">`;
+                    data[category].forEach((bookmark, idx) => {
+                        if (!bookmark.type) { // Skip separators
+                            options += `<option value="${escapeAttr(category)}::${idx}">${escapeHtml(bookmark.name)}</option>`;
+                        }
+                    });
+                    options += '</optgroup>';
+                }
+            });
+
+            // Create a simple modal for selection
+            const modal = document.createElement('div');
+            modal.className = 'modal active';
+            modal.id = 'quickAccessModal';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 400px;">
+                    <h2 class="modal-header">Select Bookmark</h2>
+                    <div class="form-group">
+                        <label for="quickAccessSelect">Choose a bookmark for quick access:</label>
+                        <select id="quickAccessSelect" style="width: 100%; padding: 0.5rem;">
+                            ${options}
+                        </select>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-cancel" onclick="closeQuickAccessModal()">Cancel</button>
+                        <button type="button" class="btn btn-primary" onclick="confirmQuickAccess(${slotIndex})">Add</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function closeQuickAccessModal() {
+            const modal = document.getElementById('quickAccessModal');
+            if (modal) modal.remove();
+        }
+
+        function confirmQuickAccess(slotIndex) {
+            const select = document.getElementById('quickAccessSelect');
+            const value = select.value;
+
+            if (value) {
+                const [category, idx] = value.split('::');
+                const data = getData();
+                const bookmark = data[category][parseInt(idx)];
+
+                const quickAccess = getQuickAccessBookmarks();
+                quickAccess[slotIndex] = { name: bookmark.name, url: bookmark.url };
+                saveQuickAccessBookmarks(quickAccess);
+                renderQuickAccess();
+            }
+
+            closeQuickAccessModal();
+        }
+
+        /* ----------------------------------------------------------------------
+           CATEGORY ORDER MANAGEMENT
+           ---------------------------------------------------------------------- */
+        function getCategoryOrder() {
+            const settings = getSettings();
+            const data = getData();
+            const existingCategories = Object.keys(data);
+
+            // Use saved order but filter out deleted categories
+            // and add any new categories at the end
+            let order = (settings.categoryOrder || []).filter(cat => existingCategories.includes(cat));
+
+            // Add any categories not in the order
+            existingCategories.forEach(cat => {
+                if (!order.includes(cat)) {
+                    order.push(cat);
+                }
+            });
+
+            return order;
+        }
+
+        function saveCategoryOrder(order) {
+            const settings = getSettings();
+            settings.categoryOrder = order;
+            saveSettings(settings);
+        }
+
+        /* ----------------------------------------------------------------------
+           WEATHER WIDGET
+           Displays current conditions and forecast for user's location
+           Uses localStorage caching (1 hour) with background refresh
+           ---------------------------------------------------------------------- */
+        const WEATHER_CACHE_KEY = 'weatherCache';
+        const WEATHER_CACHE_DURATION = 60 * 60 * 1000; // 1 hour
+
+        // Map weather codes to icons
+        function getWeatherIcon(code) {
+            const iconMap = {
+                '113': '☀',  // Sunny
+                '116': '⛅', // Partly cloudy
+                '119': '☁',  // Cloudy
+                '122': '☁',  // Overcast
+                '143': '🌫',  // Mist
+                '176': '🌦',  // Patchy rain
+                '179': '🌨',  // Patchy snow
+                '182': '🌧',  // Patchy sleet
+                '185': '🌧',  // Patchy freezing drizzle
+                '200': '⛈',  // Thundery outbreaks
+                '227': '🌨',  // Blowing snow
+                '230': '❄',  // Blizzard
+                '248': '🌫',  // Fog
+                '260': '🌫',  // Freezing fog
+                '263': '🌦',  // Patchy light drizzle
+                '266': '🌧',  // Light drizzle
+                '281': '🌧',  // Freezing drizzle
+                '284': '🌧',  // Heavy freezing drizzle
+                '293': '🌦',  // Patchy light rain
+                '296': '🌧',  // Light rain
+                '299': '🌧',  // Moderate rain at times
+                '302': '🌧',  // Moderate rain
+                '305': '🌧',  // Heavy rain at times
+                '308': '🌧',  // Heavy rain
+                '311': '🌧',  // Light freezing rain
+                '314': '🌧',  // Moderate/heavy freezing rain
+                '317': '🌨',  // Light sleet
+                '320': '🌨',  // Moderate/heavy sleet
+                '323': '🌨',  // Patchy light snow
+                '326': '🌨',  // Light snow
+                '329': '🌨',  // Patchy moderate snow
+                '332': '❄',  // Moderate snow
+                '335': '❄',  // Patchy heavy snow
+                '338': '❄',  // Heavy snow
+                '350': '🌨',  // Ice pellets
+                '353': '🌦',  // Light rain shower
+                '356': '🌧',  // Moderate/heavy rain shower
+                '359': '🌧',  // Torrential rain shower
+                '362': '🌨',  // Light sleet showers
+                '365': '🌨',  // Moderate/heavy sleet showers
+                '368': '🌨',  // Light snow showers
+                '371': '❄',  // Moderate/heavy snow showers
+                '374': '🌨',  // Light showers of ice pellets
+                '377': '🌨',  // Moderate/heavy ice pellet showers
+                '386': '⛈',  // Patchy light rain with thunder
+                '389': '⛈',  // Moderate/heavy rain with thunder
+                '392': '⛈',  // Patchy light snow with thunder
+                '395': '⛈'   // Moderate/heavy snow with thunder
+            };
+            return iconMap[code] || '☁';
+        }
+
+        function getWeatherCache() {
+            try {
+                const cached = localStorage.getItem(WEATHER_CACHE_KEY);
+                if (cached) {
+                    const { data, timestamp } = JSON.parse(cached);
+                    if (Date.now() - timestamp < WEATHER_CACHE_DURATION) {
+                        return data;
+                    }
+                }
+            } catch (e) {
+                console.log('Weather cache read error:', e);
+            }
+            return null;
+        }
+
+        function setWeatherCache(data) {
+            try {
+                localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({
+                    data: data,
+                    timestamp: Date.now()
+                }));
+            } catch (e) {
+                console.log('Weather cache write error:', e);
+            }
+        }
+
+        async function fetchWeather(forceRefresh = false) {
+            const settings = getSettings();
+            const location = settings.weather?.city || settings.weather?.zipCode || 'New York';
+
+            // Check localStorage cache first (unless forcing refresh)
+            if (!forceRefresh) {
+                const cached = getWeatherCache();
+                if (cached) {
+                    renderWeather(cached);
+                    // Background refresh if cache is older than 30 minutes
+                    const cacheData = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY));
+                    if (Date.now() - cacheData.timestamp > 30 * 60 * 1000) {
+                        fetchWeather(true); // Background refresh
+                    }
+                    return;
+                }
+            }
+
+            try {
+                const response = await fetch(`https://wttr.in/${encodeURIComponent(location)}?format=j1`);
+                if (!response.ok) throw new Error('Weather fetch failed');
+
+                const data = await response.json();
+                setWeatherCache(data);
+                renderWeather(data);
+            } catch (error) {
+                console.error('Error fetching weather:', error);
+                // Only show error if we don't have cached data
+                if (!getWeatherCache()) {
+                    document.getElementById('weatherWidget').innerHTML =
+                        '<span class="weather-error">Weather unavailable</span>';
+                }
+            }
+        }
+
+        function renderWeather(data) {
+            const current = data.current_condition[0];
+            const temp = current.temp_F;
+            const desc = current.weatherDesc[0].value;
+            const code = current.weatherCode;
+            const icon = getWeatherIcon(code);
+
+            // Get today and tomorrow forecasts
+            const today = data.weather[0];
+            const tomorrow = data.weather[1];
+
+            // Get hourly forecast (next 3 hours)
+            const hourly = today.hourly.slice(0, 3);
+            const forecastHtml = `
+                <div class="weather-forecast">
+                    ${hourly.map(h => {
+                        const hour = parseInt(h.time) / 100;
+                        const hourStr = hour === 0 ? '12a' : hour < 12 ? hour + 'a' : hour === 12 ? '12p' : (hour - 12) + 'p';
+                        return `
+                            <div class="forecast-item">
+                                <span class="forecast-time">${hourStr}</span>
+                                <span class="forecast-icon">${getWeatherIcon(h.weatherCode)}</span>
+                                <span class="forecast-temp">${h.tempF}°</span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            // Tomorrow's forecast
+            let tomorrowHtml = '';
+            if (tomorrow) {
+                tomorrowHtml = `
+                    <div class="weather-tomorrow">
+                        <span class="tomorrow-label">Tomorrow</span>
+                        <div class="tomorrow-temps">
+                            <span class="tomorrow-high">↑${tomorrow.maxtempF}°</span>
+                            <span class="tomorrow-low">↓${tomorrow.mintempF}°</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('weatherWidget').innerHTML = `
+                <div class="weather-current">
+                    <span class="weather-icon">${icon}</span>
+                    <span class="weather-temp">${temp}°F</span>
+                    <div class="weather-details">
+                        <span class="weather-condition">${desc}</span>
+                        <div class="weather-location">
+                            <span class="today-high">↑${today.maxtempF}°</span>
+                            <span class="today-low">↓${today.mintempF}°</span>
+                        </div>
+                    </div>
+                </div>
+                ${forecastHtml}
+                ${tomorrowHtml}
+            `;
+        }
+
+        /* ----------------------------------------------------------------------
+           RSS TICKER
+           Scrolling news feed from configured RSS sources
+           ---------------------------------------------------------------------- */
+        let rssFeedsCache = null;
+        let rssCacheTime = 0;
+
+        function getRSSCacheDuration() {
+            const settings = getSettings();
+            // Default 15 minutes, configurable
+            return (settings.rss?.refreshInterval || 15) * 60 * 1000;
+        }
+
+        function getRSSScrollDuration(itemCount) {
+            const settings = getSettings();
+            const speed = settings.rss?.scrollSpeed || 2;
+            // Base duration per item, adjusted by speed (1-5, higher = faster)
+            const basePerItem = 20; // seconds per item at speed 1
+            return Math.max(60, (itemCount * basePerItem) / speed);
+        }
+
+        async function fetchRSSFeeds() {
+            const settings = getSettings();
+            const ticker = document.getElementById('rssTicker');
+
+            // Check if RSS is enabled
+            if (!settings.rss?.enabled) {
+                ticker.classList.add('hidden');
+                return;
+            }
+
+            ticker.classList.remove('hidden');
+
+            const feeds = settings.rss?.feeds || [];
+            if (feeds.length === 0) {
+                ticker.classList.add('hidden');
+                return;
+            }
+
+            // Check cache
+            if (rssFeedsCache && (Date.now() - rssCacheTime) < getRSSCacheDuration()) {
+                renderRSSItems(rssFeedsCache);
+                return;
+            }
+
+            const content = document.getElementById('rssTickerContent');
+            content.innerHTML = '<span class="rss-ticker-loading">Loading news...</span>';
+
+            try {
+                // Fetch all feeds in parallel using rss2json API
+                const feedPromises = feeds.map(feedUrl =>
+                    fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`)
+                        .then(r => r.ok ? r.json() : null)
+                        .catch(() => null)
+                );
+
+                const results = await Promise.all(feedPromises);
+
+                // Combine all feed items
+                let allItems = [];
+                results.forEach(result => {
+                    if (result && result.items) {
+                        result.items.forEach(item => {
+                            allItems.push({
+                                title: item.title,
+                                link: item.link,
+                                source: result.feed?.title || 'News'
+                            });
+                        });
+                    }
+                });
+
+                // Shuffle and limit items
+                allItems = allItems.sort(() => Math.random() - 0.5).slice(0, 50);
+
+                rssFeedsCache = allItems;
+                rssCacheTime = Date.now();
+
+                renderRSSItems(allItems);
+            } catch (error) {
+                console.error('Error fetching RSS:', error);
+                ticker.classList.add('hidden');
+            }
+        }
+
+        function renderRSSItems(items) {
+            const content = document.getElementById('rssTickerContent');
+
+            if (items.length === 0) {
+                content.innerHTML = '<span class="rss-ticker-loading">No news items</span>';
+                return;
+            }
+
+            const itemsHtml = items.map(item => `
+                <a href="${escapeAttr(item.link)}" target="_blank" class="rss-item">
+                    <span class="rss-item-source">${escapeHtml(item.source)}</span>
+                    ${escapeHtml(item.title)}
+                </a>
+            `).join('');
+
+            // Duplicate content for seamless infinite scroll
+            content.innerHTML = itemsHtml + itemsHtml;
+
+            // Adjust animation duration based on settings and content length
+            const duration = getRSSScrollDuration(items.length);
+            content.style.animationDuration = `${duration}s`;
+        }
+
+        /* ----------------------------------------------------------------------
+           MAIN RENDER FUNCTION
+           Builds the bookmark category grid
+           ---------------------------------------------------------------------- */
+        function render() {
+            const data = getData();
+            const settings = getSettings();
+            const container = document.getElementById('categories');
+            const categoryOrder = getCategoryOrder();
+
+            container.innerHTML = categoryOrder.map(category => {
+                const bookmarks = data[category] || [];
+                const categorySettings = settings.categories?.[category] || {};
+                const bookmarkColumns = categorySettings.bookmarkColumns || 1;
+
+                return `
+                    <div class="category" data-category="${escapeAttr(category)}">
+                        <div class="category-header">
+                            <h2 class="category-title">${escapeHtml(category)}</h2>
+                            <div class="category-actions">
+                                <button class="icon-btn" onclick="openEditCategoryModal('${escapeAttr(category)}')" title="Edit category name">✏️</button>
+                                <button class="icon-btn" onclick="addBookmark('${escapeAttr(category)}')" title="Add bookmark">➕</button>
+                                <button class="icon-btn" onclick="deleteCategory('${escapeAttr(category)}')" title="Delete category">🗑️</button>
+                            </div>
+                        </div>
+                        <ul class="bookmarks" data-category="${escapeAttr(category)}" data-columns="${bookmarkColumns}">
+                            ${bookmarks.length === 0 ? '<li class="empty-category">No bookmarks yet</li>' :
+                              bookmarks.map((bookmark, idx) => renderBookmark(bookmark, category, idx)).join('')}
+                        </ul>
+                    </div>
+                `;
+            }).join('');
+
+            // Reinitialize drag and drop after render
+            initDragAndDrop();
+
+            // If in edit mode, ensure new elements are draggable
+            if (editMode) {
+                document.querySelectorAll('.bookmark, .bookmark-separator').forEach(el => {
+                    el.draggable = true;
+                });
+            }
+        }
+
+        function renderBookmark(bookmark, category, index) {
+            if (bookmark.type === 'separator') {
+                return `
+                    <li class="bookmark-separator" data-category="${escapeAttr(category)}" data-index="${index}" draggable="false">
+                        <hr>
+                        <div class="bookmark-actions">
+                            <button class="icon-btn" onclick="deleteBookmark('${escapeAttr(category)}', ${index})" title="Delete separator">🗑️</button>
+                        </div>
+                    </li>
+                `;
+            }
+
+            const favicon = getFavicon(bookmark.url);
+            return `
+                <li class="bookmark" data-category="${escapeAttr(category)}" data-index="${index}" draggable="false">
+                    <a href="${escapeAttr(bookmark.url)}" target="_blank">
+                        <img class="bookmark-icon" src="${favicon}" alt="" onerror="this.style.display='none'">
+                        <span class="bookmark-name">${escapeHtml(bookmark.name)}</span>
+                    </a>
+                    <div class="bookmark-actions">
+                        <button class="icon-btn" onclick="copyBookmark('${escapeAttr(category)}', ${index})" title="Copy">📋</button>
+                        <button class="icon-btn" onclick="editBookmark('${escapeAttr(category)}', ${index})" title="Edit">✏️</button>
+                        <button class="icon-btn" onclick="deleteBookmark('${escapeAttr(category)}', ${index})" title="Delete">🗑️</button>
+                    </div>
+                </li>
+            `;
+        }
+
+        /* ----------------------------------------------------------------------
+           EDIT MODE
+           Toggle editing state for bookmarks and categories
+           ---------------------------------------------------------------------- */
+        function initEditMode() {
+            updateEditModeUI();
+        }
+
+        function toggleEditMode() {
+            editMode = !editMode;
+            document.body.classList.toggle('edit-mode', editMode);
+            updateEditModeUI();
+
+            // Toggle draggable on bookmarks
+            document.querySelectorAll('.bookmark, .bookmark-separator').forEach(el => {
+                el.draggable = editMode;
+            });
+
+            // Render quick access to update edit state
+            renderQuickAccess();
+        }
+
+        function updateEditModeUI() {
+            const btn = document.getElementById('editModeBtn');
+            btn.textContent = editMode ? '✓' : '✎';
+            btn.classList.toggle('active', editMode);
+        }
+
+        /* ----------------------------------------------------------------------
+           DRAG AND DROP
+           Enables reordering bookmarks via drag and drop
+           ---------------------------------------------------------------------- */
+        let draggedItem = null;
+        let draggedCategory = null;
+        let draggedIndex = null;
+
+        function initDragAndDrop() {
+            // Add listeners to individual bookmark items
+            document.querySelectorAll('.bookmark, .bookmark-separator').forEach(item => {
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragend', handleDragEnd);
+            });
+
+            // Add listeners to bookmark lists for drop positioning
+            document.querySelectorAll('.bookmarks').forEach(list => {
+                list.addEventListener('dragover', handleDragOver);
+                list.addEventListener('dragleave', handleDragLeave);
+                list.addEventListener('drop', handleDrop);
+            });
+        }
+
+        function handleDragStart(e) {
+            if (!editMode) return;
+            draggedItem = e.target.closest('.bookmark, .bookmark-separator');
+            draggedCategory = draggedItem.dataset.category;
+            draggedIndex = parseInt(draggedItem.dataset.index);
+            draggedItem.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd(e) {
+            if (draggedItem) {
+                draggedItem.classList.remove('dragging');
+            }
+            // Clear all drop indicators
+            document.querySelectorAll('.bookmark, .bookmark-separator').forEach(el => {
+                el.classList.remove('drop-above', 'drop-below');
+            });
+            draggedItem = null;
+            draggedCategory = null;
+            draggedIndex = null;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (!draggedItem) return;
+
+            const list = e.target.closest('.bookmarks');
+            if (!list) return;
+
+            const targetCategory = list.dataset.category;
+            if (targetCategory !== draggedCategory) return;
+
+            // Clear previous indicators
+            document.querySelectorAll('.bookmark, .bookmark-separator').forEach(el => {
+                el.classList.remove('drop-above', 'drop-below');
+            });
+
+            // Find the closest item and determine if we're above or below its center
+            const items = [...list.querySelectorAll('.bookmark, .bookmark-separator')];
+            let closestItem = null;
+            let closestOffset = Number.POSITIVE_INFINITY;
+            let insertAfter = false;
+
+            for (const item of items) {
+                if (item === draggedItem) continue;
+                const rect = item.getBoundingClientRect();
+                const centerY = rect.top + rect.height / 2;
+                const offset = Math.abs(e.clientY - centerY);
+
+                if (offset < closestOffset) {
+                    closestOffset = offset;
+                    closestItem = item;
+                    insertAfter = e.clientY > centerY;
+                }
+            }
+
+            if (closestItem) {
+                closestItem.classList.add(insertAfter ? 'drop-below' : 'drop-above');
+            }
+        }
+
+        function handleDragLeave(e) {
+            const list = e.target.closest('.bookmarks');
+            if (!list) return;
+            // Only clear if leaving the list entirely
+            if (!list.contains(e.relatedTarget)) {
+                list.querySelectorAll('.bookmark, .bookmark-separator').forEach(el => {
+                    el.classList.remove('drop-above', 'drop-below');
+                });
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            if (!draggedItem) return;
+
+            const list = e.target.closest('.bookmarks');
+            if (!list) return;
+
+            const targetCategory = list.dataset.category;
+            if (targetCategory !== draggedCategory) return;
+
+            // Find where to insert based on drop indicators
+            const items = [...list.querySelectorAll('.bookmark, .bookmark-separator')];
+            let targetIndex = -1;
+
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].classList.contains('drop-above')) {
+                    targetIndex = parseInt(items[i].dataset.index);
+                    break;
+                }
+                if (items[i].classList.contains('drop-below')) {
+                    targetIndex = parseInt(items[i].dataset.index) + 1;
+                    break;
+                }
+            }
+
+            // Clear indicators
+            items.forEach(el => el.classList.remove('drop-above', 'drop-below'));
+
+            if (targetIndex === -1 || targetIndex === draggedIndex || targetIndex === draggedIndex + 1) {
+                return; // No valid drop or no change needed
+            }
+
+            const data = getData();
+            const bookmarks = data[draggedCategory];
+
+            // Remove from old position and insert at new position
+            const [removed] = bookmarks.splice(draggedIndex, 1);
+            // Adjust target index if we removed from before it
+            const adjustedIndex = targetIndex > draggedIndex ? targetIndex - 1 : targetIndex;
+            bookmarks.splice(adjustedIndex, 0, removed);
+
+            saveData(data);
+            render();
+        }
+
+        /* ----------------------------------------------------------------------
+           BOOKMARK CRUD OPERATIONS
+           ---------------------------------------------------------------------- */
+        function addBookmark(category) {
+            currentEditCategory = category;
+            currentEditBookmark = null;
+            document.getElementById('addOptionsModal').classList.add('active');
+        }
+
+        function selectAddOption(type) {
+            closeAddModal();
+            if (type === 'bookmark') {
+                showBookmarkModal();
+            } else if (type === 'separator') {
+                addSeparator();
+            } else if (type === 'category') {
+                showCategoryModal();
+            }
+        }
+
+        function openAddModal() {
+            document.getElementById('addModal').classList.add('active');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.remove('active');
+        }
+
+        function closeAddOptionsModal() {
+            document.getElementById('addOptionsModal').classList.remove('active');
+        }
+
+        function openAddBookmarkModal() {
+            // Populate category dropdown
+            const select = document.getElementById('bookmarkCategory');
+            const data = getData();
+            const categoryOrder = getCategoryOrder();
+
+            select.innerHTML = categoryOrder.map(cat =>
+                `<option value="${escapeAttr(cat)}">${escapeHtml(cat)}</option>`
+            ).join('');
+
+            // Set first category as default
+            if (categoryOrder.length > 0) {
+                currentEditCategory = categoryOrder[0];
+            }
+
+            // Clear form and show modal
+            currentEditBookmark = null;
+            document.getElementById('bookmarkModalTitle').textContent = 'Add Bookmark';
+            document.getElementById('bookmarkName').value = '';
+            document.getElementById('bookmarkUrl').value = '';
+            document.getElementById('bookmarkModal').classList.add('active');
+            document.getElementById('bookmarkName').focus();
+        }
+
+        function openAddCategoryModal() {
+            showCategoryModal();
+        }
+
+        function addSeparator() {
+            const data = getData();
+            if (!data[currentEditCategory]) {
+                data[currentEditCategory] = [];
+            }
+            data[currentEditCategory].push({ type: 'separator' });
+            saveData(data);
+            render();
+        }
+
+        function showBookmarkModal() {
+            const modal = document.getElementById('bookmarkModal');
+            const title = document.getElementById('bookmarkModalTitle');
+            const nameInput = document.getElementById('bookmarkName');
+            const urlInput = document.getElementById('bookmarkUrl');
+            const deleteBtn = document.getElementById('deleteBookmarkBtn');
+            const categoryGroup = document.getElementById('bookmarkCategory').parentElement;
+
+            const categorySelect = document.getElementById('bookmarkCategory');
+
+            if (currentEditBookmark !== null) {
+                title.textContent = 'Edit Bookmark';
+                const data = getData();
+                const bookmark = data[currentEditCategory][currentEditBookmark];
+                nameInput.value = bookmark.name;
+                urlInput.value = bookmark.url;
+                deleteBtn.style.display = 'inline-block';
+                categoryGroup.style.display = 'none'; // Hide category when editing
+                categorySelect.removeAttribute('required'); // Remove required when hidden
+            } else {
+                title.textContent = 'Add Bookmark';
+                nameInput.value = '';
+                urlInput.value = '';
+                deleteBtn.style.display = 'none';
+                categoryGroup.style.display = 'block'; // Show category when adding
+                categorySelect.setAttribute('required', ''); // Add required when shown
+            }
+
+            modal.classList.add('active');
+            nameInput.focus();
+        }
+
+        function closeBookmarkModal() {
+            document.getElementById('bookmarkModal').classList.remove('active');
+            currentEditBookmark = null;
+        }
+
+        function saveBookmark() {
+            const name = document.getElementById('bookmarkName').value.trim();
+            const url = document.getElementById('bookmarkUrl').value.trim();
+            const categorySelect = document.getElementById('bookmarkCategory');
+
+            if (!name || !url) {
+                alert('Please fill in both name and URL');
+                return;
+            }
+
+            // Use dropdown category for new bookmarks, currentEditCategory for edits
+            const targetCategory = (currentEditBookmark === null && categorySelect.value)
+                ? categorySelect.value
+                : currentEditCategory;
+
+            const data = getData();
+            if (!data[targetCategory]) {
+                data[targetCategory] = [];
+            }
+
+            if (currentEditBookmark !== null) {
+                // Update existing bookmark
+                data[currentEditCategory][currentEditBookmark] = { name, url };
+            } else {
+                // Add new bookmark to selected category
+                data[targetCategory].push({ name, url });
+            }
+
+            saveData(data);
+            closeBookmarkModal();
+            render();
+        }
+
+        function editBookmark(category, index) {
+            currentEditCategory = category;
+            currentEditBookmark = index;
+            showBookmarkModal();
+        }
+
+        function copyBookmark(category, index) {
+            const data = getData();
+            const bookmark = data[category][index];
+            // Create a copy with "(copy)" suffix
+            const copy = {
+                name: bookmark.name + ' (copy)',
+                url: bookmark.url
+            };
+            // Insert after the original
+            data[category].splice(index + 1, 0, copy);
+            saveData(data);
+            render();
+        }
+
+        function deleteBookmark(category, index) {
+            if (!confirm('Delete this item?')) return;
+
+            const data = getData();
+            data[category].splice(index, 1);
+            saveData(data);
+            render();
+        }
+
+        function deleteFromModal() {
+            if (currentEditBookmark !== null) {
+                deleteBookmark(currentEditCategory, currentEditBookmark);
+                closeBookmarkModal();
+            }
+        }
+
+        /* ----------------------------------------------------------------------
+           CATEGORY CRUD OPERATIONS
+           ---------------------------------------------------------------------- */
+        function showCategoryModal() {
+            document.getElementById('categoryName').value = '';
+            document.getElementById('categoryModal').classList.add('active');
+            document.getElementById('categoryName').focus();
+        }
+
+        function closeCategoryModal() {
+            document.getElementById('categoryModal').classList.remove('active');
+        }
+
+        function saveCategory() {
+            const name = document.getElementById('categoryName').value.trim();
+            if (!name) {
+                alert('Please enter a category name');
+                return;
+            }
+
+            const data = getData();
+            if (data[name]) {
+                alert('A category with this name already exists');
+                return;
+            }
+
+            data[name] = [];
+            saveData(data);
+
+            // Add to category order
+            const order = getCategoryOrder();
+            order.push(name);
+            saveCategoryOrder(order);
+
+            closeCategoryModal();
+            render();
+        }
+
+        function deleteCategory(category) {
+            if (!confirm(`Delete the "${category}" category and all its bookmarks?`)) return;
+
+            const data = getData();
+            delete data[category];
+            saveData(data);
+
+            // Remove from category order
+            const order = getCategoryOrder().filter(c => c !== category);
+            saveCategoryOrder(order);
+
+            render();
+        }
+
+        // Edit category name modal
+        function openEditCategoryModal(category) {
+            document.getElementById('editCategoryOldName').value = category;
+            document.getElementById('editCategoryNewName').value = category;
+            document.getElementById('editCategoryModal').classList.add('active');
+            document.getElementById('editCategoryNewName').focus();
+            document.getElementById('editCategoryNewName').select();
+        }
+
+        function closeEditCategoryModal() {
+            document.getElementById('editCategoryModal').classList.remove('active');
+        }
+
+        function saveEditCategory() {
+            const oldName = document.getElementById('editCategoryOldName').value;
+            const newName = document.getElementById('editCategoryNewName').value.trim();
+
+            if (!newName) {
+                alert('Please enter a category name');
+                return;
+            }
+
+            if (newName === oldName) {
+                closeEditCategoryModal();
+                return;
+            }
+
+            const data = getData();
+            if (data[newName]) {
+                alert('A category with this name already exists');
+                return;
+            }
+
+            // Rename category in data
+            data[newName] = data[oldName];
+            delete data[oldName];
+            saveData(data);
+
+            // Update category order
+            const order = getCategoryOrder();
+            const idx = order.indexOf(oldName);
+            if (idx !== -1) {
+                order[idx] = newName;
+                saveCategoryOrder(order);
+            }
+
+            // Update category settings
+            const settings = getSettings();
+            if (settings.categories && settings.categories[oldName]) {
+                settings.categories[newName] = settings.categories[oldName];
+                delete settings.categories[oldName];
+                saveSettings(settings);
+            }
+
+            closeEditCategoryModal();
+            render();
+        }
+
+        /* ----------------------------------------------------------------------
+           INITIALIZATION
+           Main entry point - loads data, applies settings, renders UI
+           ---------------------------------------------------------------------- */
+        async function init() {
+            // Check if running on server and load data
+            if (isRunningOnServer()) {
+                // Load both bookmarks and settings from server
+                const [serverData, serverSettings] = await Promise.all([
+                    loadDataFromServer(),
+                    loadSettingsFromServer()
+                ]);
+
+                if (serverData || serverSettings) {
+                    useServerAPI = true;
+                    console.log('Using server API for data sync');
+                }
+            }
+
+            // Set theme and apply settings
+            setTheme(getTheme());
+            applySpacingSettings();
+
+            // Render the dashboard
+            render();
+
+            // Render quick access bookmarks
+            renderQuickAccess();
+
+            // Render search buttons
+            renderSearchButtons();
+
+            // Initialize edit mode
+            initEditMode();
+
+            // Fetch weather data
+            fetchWeather();
+
+            // Refresh weather every 30 minutes
+            setInterval(fetchWeather, 30 * 60 * 1000);
+
+            // Fetch RSS feeds
+            fetchRSSFeeds();
+
+            // Refresh RSS feeds based on settings
+            setInterval(fetchRSSFeeds, getRSSCacheDuration());
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+</html>
